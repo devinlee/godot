@@ -98,8 +98,6 @@ namespace Godot
             ManagedTrampoline managedTrampoline)
             => new(@delegate, trampoline, managedTrampoline);
 
-        private const int VarArgsSpanThreshold = 10;
-
         /// <inheritdoc cref="Call(ReadOnlySpan{Variant})"/>
         public Variant Call(params Variant[] args)
         {
@@ -118,26 +116,34 @@ namespace Godot
 
             int argc = args.Length;
 
-            Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc godot_variant.movable[VarArgsSpanThreshold] :
+            Span<godot_variant.movable> argsStoreSpan = argc <= Variant.VarArgsSpanThreshold ?
+                stackalloc godot_variant.movable[Variant.VarArgsSpanThreshold] :
                 new godot_variant.movable[argc];
 
-            Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc IntPtr[VarArgsSpanThreshold] :
+            Span<IntPtr> argsSpan = argc <= Variant.VarArgsSpanThreshold ?
+                stackalloc IntPtr[Variant.VarArgsSpanThreshold] :
                 new IntPtr[argc];
+
+            Variant.DisposerBuffer argOwnersBuf = default;
+            Span<object> argOwners = argc <= Variant.VarArgsSpanThreshold ?
+                (Span<object>)argOwnersBuf :
+                new object[argc];
 
             fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
             fixed (IntPtr* argsPtr = &MemoryMarshal.GetReference(argsSpan))
             {
                 for (int i = 0; i < argc; i++)
                 {
-                    varargs[i] = (godot_variant)args[i].NativeVar;
+                    ref readonly Variant arg = ref args[i];
+                    argOwners[i] = arg.DisposerOwner;
+                    varargs[i] = (godot_variant)arg.NativeVar;
                     argsPtr[i] = new IntPtr(&varargs[i]);
                 }
 
                 godot_variant ret = NativeFuncs.godotsharp_callable_call(callable,
                     (godot_variant**)argsPtr, argc, out godot_variant_call_error vcall_error);
                 ExceptionUtils.DebugCheckCallError(callable, (godot_variant**)argsPtr, argc, vcall_error);
+                Variant.KeepAlive(argOwners[..argc]);
                 return Variant.CreateTakingOwnershipOfDisposableValue(ret);
             }
         }
@@ -159,24 +165,32 @@ namespace Godot
 
             int argc = args.Length;
 
-            Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc godot_variant.movable[VarArgsSpanThreshold] :
+            Span<godot_variant.movable> argsStoreSpan = argc <= Variant.VarArgsSpanThreshold ?
+                stackalloc godot_variant.movable[Variant.VarArgsSpanThreshold] :
                 new godot_variant.movable[argc];
 
-            Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc IntPtr[VarArgsSpanThreshold] :
+            Span<IntPtr> argsSpan = argc <= Variant.VarArgsSpanThreshold ?
+                stackalloc IntPtr[Variant.VarArgsSpanThreshold] :
                 new IntPtr[argc];
+
+            Variant.DisposerBuffer argOwnersBuf = default;
+            Span<object> argOwners = argc <= Variant.VarArgsSpanThreshold ?
+                (Span<object>)argOwnersBuf :
+                new object[argc];
 
             fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
             fixed (IntPtr* argsPtr = &MemoryMarshal.GetReference(argsSpan))
             {
                 for (int i = 0; i < argc; i++)
                 {
-                    varargs[i] = (godot_variant)args[i].NativeVar;
+                    ref readonly Variant arg = ref args[i];
+                    argOwners[i] = arg.DisposerOwner;
+                    varargs[i] = (godot_variant)arg.NativeVar;
                     argsPtr[i] = new IntPtr(&varargs[i]);
                 }
 
                 NativeFuncs.godotsharp_callable_call_deferred(callable, (godot_variant**)argsPtr, argc);
+                Variant.KeepAlive(argOwners[..argc]);
             }
         }
 
