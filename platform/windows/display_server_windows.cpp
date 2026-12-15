@@ -611,6 +611,7 @@ void DisplayServerWindows::_thread_fd_monitor(void *p_ud) {
 	wc.lpfnWndProc = (WNDPROC)::WndProcFileDialog;
 	wc.hInstance = GetModuleHandle(nullptr);
 	wc.lpszClassName = L"Engine File Dialog";
+	wc.hIcon = (HICON)GetClassLongPtrW(fd->hwnd_owner, GCLP_HICON); // 2dog: WM_GETICON below misses a class-only host icon.
 	RegisterClassW(&wc);
 
 	HWND hwnd_dialog = CreateWindowExW(WS_EX_APPWINDOW, L"Engine File Dialog", L"", WS_OVERLAPPEDWINDOW, x, y, w, h, nullptr, nullptr, GetModuleHandle(nullptr), nullptr);
@@ -8216,6 +8217,10 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 	OleInitialize(nullptr);
 
 	HICON default_icon = LoadIconW(GetModuleHandle(nullptr), L"GODOT_ICON");
+	// 2dog: .NET executables store their ApplicationIcon as IDI_APPLICATION.
+	if (default_icon == nullptr) {
+		default_icon = LoadIcon(GetModuleHandle(nullptr), IDI_APPLICATION);
+	}
 	if (default_icon == nullptr) {
 		default_icon = LoadIcon(nullptr, IDI_WINLOGO);
 	}
